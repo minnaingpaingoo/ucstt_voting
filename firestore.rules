@@ -1,0 +1,213 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ──────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/Admin/$(request.auth.token.email));
+    }
+
+    function isJudge() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/Judges/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/Judges/$(request.auth.token.email))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ── Users ─────────────────────────────────────────────────────────────
+    match /Users/{userId} {
+      // Owner, admin, or judge (participation counters) can read
+      allow read: if isOwner(userId) || isAdmin() || isJudge();
+      allow create: if isOwner(userId);
+      // Owners may only edit Name/Class or increment Voted by +1
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['Name', 'Class', 'Voted']) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['Voted']) ||
+          request.resource.data.Voted == resource.data.Voted + 1
+        )
+      );
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // ── Round 1 Vote records ──────────────────────────────────────────────
+    match /VoteList/{userId} {
+      allow read: if isOwner(userId) || isAdmin() || isJudge();
+      allow create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /Vote/{voteId} {
+        allow create: if isOwner(userId);
+        allow read:   if isOwner(userId) || isAdmin() || isJudge();
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // ── Round 2 Vote records ──────────────────────────────────────────────
+    match /Round2VoteList/{userId} {
+      allow read: if isOwner(userId) || isAdmin() || isJudge();
+      allow create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /Vote/{voteId} {
+        allow create: if isOwner(userId);
+        allow read:   if isOwner(userId) || isAdmin() || isJudge();
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Collection-group read for Round 2 score aggregation & admin reset.
+    // TODO: Move recalculateRound2Score to a Cloud Function and restrict this to isAdmin() || isJudge().
+    match /{path=**}/Vote/{voteId} {
+      allow read: if isSignedIn();
+    }
+
+    // ── Secret codes ──────────────────────────────────────────────────────
+    match /GenerateCode/{code} {
+      // Any authenticated user can read (needed to validate code at vote time)
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+      // Voters may only redeem an approved ('Done') code -> 'Voted'
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.Status == 'Done' &&
+        request.resource.data.Status == 'Voted' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Status'])
+      );
+    }
+
+    // ── Categories & Selections ───────────────────────────────────────────
+    match /Categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /Selections/{selectionId} {
+        allow read: if true;
+        allow create, delete: if isAdmin();
+        // Voters may only increment Votes by +1 during a vote transaction
+        allow update: if isAdmin() || (
+          isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Votes']) &&
+          request.resource.data.Votes == resource.data.Votes + 1
+        );
+      }
+    }
+
+    // ── Event Config, Classes, Settings, AppSettings ──────────────────────
+    match /EventConfig/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /Classes/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /Settings/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /AppSettings/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── Vote close toggle ─────────────────────────────────────────────────
+    match /CloseVote/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── Winners & Previous Winners ────────────────────────────────────────
+    match /Winners/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /PreviousWinners/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── Round 2 Finalists, Judge Scores & Results ─────────────────────────
+    match /Round2Finalists/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /Round2Candidates/{doc} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || isJudge();
+    }
+
+    match /Round2Votes/{judgeId} {
+      allow read: if isOwner(judgeId) || isAdmin();
+      allow write: if isAdmin();
+
+      match /Scores/{candidateId} {
+        allow read: if isOwner(judgeId) || isAdmin();
+        allow create, update: if isOwner(judgeId) && isJudge();
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /Round2JudgeScores/{categoryId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      match /Judges/{judgeId} {
+        allow read: if isSignedIn();
+        allow create, update: if isOwner(judgeId) && isJudge();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // TODO: Restrict write to isAdmin() once recalculateRound2Score runs in Cloud Functions.
+    match /Round2Results/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /Selections/{selectionId} {
+        allow read: if true;
+        allow write: if isAdmin() || isJudge() || isSignedIn();
+      }
+    }
+
+    // ── Admin whitelist ───────────────────────────────────────────────────
+    match /Admin/{doc} {
+      allow read: if isAdmin() || (
+        isSignedIn() && (
+          doc == request.auth.token.email ||
+          resource.data.Email == request.auth.token.email
+        )
+      );
+      allow write: if isAdmin();
+    }
+
+    // ── Judge whitelist ───────────────────────────────────────────────────
+    match /Judges/{doc} {
+      allow read: if isAdmin() || isJudge() || (
+        isSignedIn() && (
+          doc == request.auth.uid ||
+          doc == request.auth.token.email ||
+          resource.data.email == request.auth.token.email
+        )
+      );
+      allow write: if isAdmin();
+    }
+  }
+}

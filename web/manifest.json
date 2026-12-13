@@ -1,11 +1,11 @@
 {
-    "name": "ucstt_voting",
-    "short_name": "ucstt_voting",
+    "name": "UCSTT Voting",
+    "short_name": "UCSTT",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0f3460",
+    "theme_color": "#0f3460",
+    "description": "UCSTT King & Queen Voting — Admin Panel",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

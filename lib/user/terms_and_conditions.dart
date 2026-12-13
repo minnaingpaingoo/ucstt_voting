@@ -1,100 +1,308 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ucstt_voting/services/database.dart';
+import 'package:ucstt_voting/services/sync_service.dart';
 
-class TermsAndConditions extends StatelessWidget {
+class TermsAndConditions extends StatefulWidget {
   const TermsAndConditions({super.key});
 
   @override
+  State<TermsAndConditions> createState() => _TermsAndConditionsState();
+}
+
+class _TermsAndConditionsState extends State<TermsAndConditions> {
+  List<Map<String, String>> _sections = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    // 1. Try local cache first (populated by SyncService)
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw   = prefs.getString(SyncService.keyTerms);
+      if (raw != null) {
+        final decoded     = jsonDecode(raw) as Map<String, dynamic>;
+        final rawSections = decoded['sections'] as List<dynamic>? ?? [];
+        if (mounted) {
+          setState(() {
+            _sections = rawSections
+                .map((e) => {
+                      'title':   (e['title']   ?? '') as String,
+                      'content': (e['content'] ?? '') as String,
+                    })
+                .toList();
+            _loading = false;
+          });
+        }
+        return; // Cache hit — done
+      }
+    } catch (_) {}
+
+    // 2. Fallback: fetch directly from Firestore
+    try {
+      final data = await DatabaseMethods().getTermsAndConditions();
+      final rawSections = data['sections'] as List<dynamic>? ?? [];
+      if (mounted) {
+        setState(() {
+          _sections = rawSections
+              .map((e) => {
+                    'title':   (e['title']   ?? '') as String,
+                    'content': (e['content'] ?? '') as String,
+                  })
+              .toList();
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: cs.surface,
       appBar: AppBar(
-        title: const Text('Terms & Conditions'),
+        title: const Text(
+          'Terms & Conditions',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 18,
+          ),
+        ),
         foregroundColor: Colors.white,
-        backgroundColor: Colors.black,
+        backgroundColor: cs.primary,
         centerTitle: true,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: Colors.white, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
-      body: _termsAndConditionsBody(),
+      body: _loading
+          ? Center(child: CircularProgressIndicator(color: cs.primary))
+          : _sections.isEmpty
+              ? _emptyState(cs, tt)
+              : SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── Header banner ──────────────────────────────────────
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: cs.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                              color: cs.primary.withValues(alpha: 0.2),
+                              width: 1),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: cs.primary.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.gavel_rounded,
+                                  color: cs.primary, size: 28),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'UCSTT',
+                                    style: tt.labelSmall?.copyWith(
+                                      color: cs.primary,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'King & Queen Selection Voting',
+                                    style: tt.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Please read these terms carefully before using the app.',
+                                    style: tt.bodySmall?.copyWith(
+                                      color:
+                                          cs.onSurface.withValues(alpha: 0.6),
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // ── Section cards ──────────────────────────────────────
+                      ..._sections.asMap().entries.map((entry) {
+                        final i = entry.key;
+                        final section = entry.value;
+                        final isLast = i == _sections.length - 1;
+
+                        return Column(
+                          children: [
+                            _TermsSection(
+                              number: (i + 1).toString().padLeft(2, '0'),
+                              title: section['title'] ?? '',
+                              content: section['content'] ?? '',
+                              isDark: isDark,
+                              cs: cs,
+                              tt: tt,
+                            ),
+                            if (!isLast) const SizedBox(height: 12),
+                          ],
+                        );
+                      }),
+
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
     );
   }
 
-  Widget _termsAndConditionsBody() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+  Widget _emptyState(ColorScheme cs, TextTheme tt) {
+    return Center(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _sectionTitle("1. Introduction"),
-          const Text(
-            "Welcome to UCSTT 2024-2025 King & Queen Selection Voting App. By using this app, you agree to comply with and be bound by the following terms and conditions.",
-            style: TextStyle(
-              fontSize: 16,
+          Icon(Icons.description_outlined,
+              size: 64, color: cs.onSurface.withValues(alpha: 0.25)),
+          const SizedBox(height: 16),
+          Text(
+            'No Terms & Conditions yet.',
+            style: tt.bodyLarge?.copyWith(
+              color: cs.onSurface.withValues(alpha: 0.45),
             ),
           ),
-          const SizedBox(height: 20),
-          _sectionTitle("2. User Responsibilities"),
-          const Text(
-            "Users must ensure that their actions while using the app comply with applicable laws. \nUsers must register with valid and accurate personal information to participate in the voting process. \nAny misuse of the app is prohibited. Each user is allowed only one account. \nMultiple accounts created to manipulate voting outcomes are not permitted. \nUsers must follow all rules and guidelines outlined for the voting process. \nUnauthorized attempts to interfere with or manipulate the voting system are strictly prohibited.",
-            style: TextStyle(
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _sectionTitle("3. Privacy Policy"),
-          const Text(
-            "Your data is important to us. Please refer to our Privacy Policy for more details on how your data is managed.\nWe value your privacy and are committed to protecting your personal information.",
-            style: TextStyle(
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            "We use your data for the following purposes:",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const Text(
-            "To facilitate the voting process and ensure accuracy. \nTo maintain app security and prevent fraud. \nTo analyze voting trends and improve app features. \nTo communicate important updates or changes to the voting process.",
-            style: TextStyle(
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _sectionTitle("4. Limitation of Liability"),
-          const Text(
-            "We are not liable for any damages or losses that may arise from the use of the app.",
-            style: TextStyle(
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _sectionTitle("5. Changes to Terms"),
-          const Text(
-            "We reserve the right to update these terms at any time. Changes will be effective immediately upon posting.",
-            style: TextStyle(
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _sectionTitle("6. Contact Us"),
-          const Text(
-            "For questions or concerns regarding these terms, contact us at naingpaingoo@gmail.com",
-            style: TextStyle(
-              fontSize: 16,
+          const SizedBox(height: 6),
+          Text(
+            'The admin has not published any content.',
+            style: tt.bodySmall?.copyWith(
+              color: cs.onSurface.withValues(alpha: 0.3),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _sectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
+// ── Section card ──────────────────────────────────────────────────────────────
+
+class _TermsSection extends StatelessWidget {
+  final String number;
+  final String title;
+  final String content;
+  final bool isDark;
+  final ColorScheme cs;
+  final TextTheme tt;
+
+  const _TermsSection({
+    required this.number,
+    required this.title,
+    required this.content,
+    required this.isDark,
+    required this.cs,
+    required this.tt,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.5), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Section header
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  number,
+                  style: tt.labelSmall?.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: tt.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Divider
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(
+              height: 1,
+              color: cs.outlineVariant.withValues(alpha: 0.4),
+            ),
+          ),
+
+          // Content text
+          Text(
+            content,
+            style: tt.bodyMedium?.copyWith(
+              color: cs.onSurface.withValues(alpha: 0.78),
+              height: 1.65,
+              fontSize: 14,
+            ),
+          ),
+        ],
       ),
     );
   }

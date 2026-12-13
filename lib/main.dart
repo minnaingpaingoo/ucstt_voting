@@ -1,46 +1,38 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:ucstt_voting/user/loading.dart';
-import 'package:ucstt_voting/user/welcome_screen/onboard.dart';
+import 'package:ucstt_voting/admin/admin_app.dart';
+import 'package:ucstt_voting/firebase_options.dart';
+import 'package:ucstt_voting/user/mobile_app.dart';
 
-void main() async{
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
 
-  // Set the status bar color to match app theme
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent, // Makes it blend with your Scaffold background
-      statusBarIconBrightness: Brightness.dark, // Dark icons for light background
-    ),
+  // Pass platform-specific Firebase options (required for Web)
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(
-    //MultiProvider(
-      // providers: [
-      //   ChangeNotifierProvider(create: (_)=> CartProvider())
-      // ],
-      //child: 
-      const MyApp(),
-    //),
-  );
-}
+  // ── Mobile-only setup ────────────────────────────────────────────────────
+  if (!kIsWeb) {
+    // Lock orientation to portrait on Android & iOS
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  // This widget is the root of your application.
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      initialRoute: '/',
-    routes:{
-      '/': (context) => const Loading(),
-      '/onboard': (context) => const Onboard(),
-    },
+    // Transparent status bar with dark icons (works on both platforms)
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark, // iOS
+      ),
     );
   }
 
+  // kIsWeb  → Admin web panel (Flutter Web / Firebase Hosting)
+  // Mobile  → User / Judge app (APK + iOS)
+  runApp(kIsWeb ? const AdminApp() : const MobileApp());
 }

@@ -1,10 +1,14 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SharedPreferenceHelper{
-  static String userIdKey ="USERKEY";
-  static String userNameKey ="USERNAMEKEY";
-  static String userEmailKey ="USEREMAILKEY";
-  static String userClassNameKey ="USERCLASSNAMEKEY";
+  static String userIdKey        = "USERKEY";
+  static String userNameKey      = "USERNAMEKEY";
+  static String userEmailKey     = "USEREMAILKEY";
+  static String userClassNameKey = "USERCLASSNAMEKEY";
+  // ── First-launch flag ────────────────────────────────────────────────────
+  static const String onboardKey = "HAS_SEEN_ONBOARD";
+
+  // ── User data ────────────────────────────────────────────────────────────
 
   Future<bool> saveUserId(String getUserId) async{
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -27,22 +31,22 @@ class SharedPreferenceHelper{
   }
 
   Future<String?> getUserId() async{
-    SharedPreferences prefs= await SharedPreferences.getInstance();
+    SharedPreferences prefs = await SharedPreferences.getInstance();
     return prefs.getString(userIdKey);
   }
 
   Future<String?> getUserName() async{
-    SharedPreferences prefs= await SharedPreferences.getInstance();
+    SharedPreferences prefs = await SharedPreferences.getInstance();
     return prefs.getString(userNameKey);
   }
 
   Future<String?> getUserEmail() async{
-    SharedPreferences prefs= await SharedPreferences.getInstance();
+    SharedPreferences prefs = await SharedPreferences.getInstance();
     return prefs.getString(userEmailKey);
   }
 
   Future<String?> getUserClassName() async{
-    SharedPreferences prefs= await SharedPreferences.getInstance();
+    SharedPreferences prefs = await SharedPreferences.getInstance();
     return prefs.getString(userClassNameKey);
   }
 
@@ -52,6 +56,20 @@ class SharedPreferenceHelper{
     await prefs.remove(SharedPreferenceHelper.userNameKey);
     await prefs.remove(SharedPreferenceHelper.userEmailKey);
     await prefs.remove(SharedPreferenceHelper.userClassNameKey);
+    // Note: onboardKey is NOT cleared on logout — once seen, always seen.
   }
 
+  // ── Onboard flag ─────────────────────────────────────────────────────────
+
+  /// Persist that the user has completed the onboarding slides.
+  Future<bool> saveHasSeenOnboard() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.setBool(onboardKey, true);
+  }
+
+  /// Returns [true] if the user has already seen the onboarding slides.
+  Future<bool> getHasSeenOnboard() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(onboardKey) ?? false;
+  }
 }

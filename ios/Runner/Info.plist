@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>UCSTT Voting 2024-2025</string>
+	<string>UCSTT Voting</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -24,21 +24,51 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>UILaunchStoryboardName</key>
-	<string>LaunchScreen</string>
-	<key>UIMainStoryboardFile</key>
-	<string>Main</string>
+
+	<!--
+	  URL Schemes required for Google Sign-In.
+	  IMPORTANT: Replace the REVERSED_CLIENT_ID below with the actual value from
+	  your GoogleService-Info.plist (key: REVERSED_CLIENT_ID).
+	  To get it:
+	    1. Go to Firebase Console → Project Settings → iOS app
+	    2. Download GoogleService-Info.plist
+	    3. Open it and copy the REVERSED_CLIENT_ID value
+	    4. Paste it below (it looks like: com.googleusercontent.apps.818735150264-xxxxx)
+	-->
 	<key>CFBundleURLTypes</key>
 	<array>
+		<!-- Google Sign-In reversed client ID -->
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>google-sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<!--
+				  REVERSED_CLIENT_ID: reverse of the OAuth client ID.
+				  Using the shared web client ID from GoogleService-Info.plist (ANDROID_CLIENT_ID).
+				  If you later create a dedicated iOS OAuth client in Google Cloud Console,
+				  replace this with the reversed form of that CLIENT_ID.
+				-->
+				<string>com.googleusercontent.apps.818735150264-imadg3hjlda5ei7ccakjhqquup1nao5e</string>
+			</array>
+		</dict>
+		<!-- App bundle URL scheme (standard Flutter) -->
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.YOUR_CLIENT_ID</string>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			</array>
 		</dict>
 	</array>
+
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIMainStoryboardFile</key>
+	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
