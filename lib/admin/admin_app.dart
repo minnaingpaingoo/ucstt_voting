@@ -104,11 +104,18 @@ class AdminApp extends StatelessWidget {
 }
 
 /// Verifies whether [user] is present in the Firestore `Admin` whitelist.
-/// Checks both doc ID == lowercase email and `Email` field for compatibility.
+/// Checks UID doc, lowercase email doc, and `Email` field for compatibility.
 Future<bool> _isVerifiedAdmin(User user) async {
-  final email = user.email?.trim().toLowerCase();
-  if (email == null || email.isEmpty) return false;
   try {
+    final byUid = await FirebaseFirestore.instance
+        .collection('Admin')
+        .doc(user.uid)
+        .get();
+    if (byUid.exists) return true;
+
+    final email = user.email?.trim().toLowerCase();
+    if (email == null || email.isEmpty) return false;
+
     final byId = await FirebaseFirestore.instance
         .collection('Admin')
         .doc(email)
@@ -127,7 +134,9 @@ Future<bool> _isVerifiedAdmin(User user) async {
 }
 
 /// Auth + Admin-role gate used as the root of [AdminApp].
-class _AdminRoleGate extends StatelessWidget {
+/// Caches the role check future per UID so window resizes / rebuilds never
+/// unmount and remount [AdminDashboard].
+class _AdminRoleGate extends StatefulWidget {
   final Widget Function() authenticatedBuilder;
   final Widget Function() unauthenticatedBuilder;
 
@@ -135,6 +144,22 @@ class _AdminRoleGate extends StatelessWidget {
     required this.authenticatedBuilder,
     required this.unauthenticatedBuilder,
   });
+
+  @override
+  State<_AdminRoleGate> createState() => _AdminRoleGateState();
+}
+
+class _AdminRoleGateState extends State<_AdminRoleGate> {
+  String? _checkedUid;
+  Future<bool>? _roleFuture;
+
+  Future<bool> _futureFor(User user) {
+    if (_checkedUid != user.uid || _roleFuture == null) {
+      _checkedUid = user.uid;
+      _roleFuture = _isVerifiedAdmin(user);
+    }
+    return _roleFuture!;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,20 +170,24 @@ class _AdminRoleGate extends StatelessWidget {
           return const _AdminLoadingScaffold();
         }
         final user = snapshot.data;
-        if (user == null) return unauthenticatedBuilder();
+        if (user == null) {
+          _checkedUid = null;
+          _roleFuture = null;
+          return widget.unauthenticatedBuilder();
+        }
 
         return FutureBuilder<bool>(
-          future: _isVerifiedAdmin(user),
+          future: _futureFor(user),
           builder: (context, roleSnap) {
             if (roleSnap.connectionState == ConnectionState.waiting) {
               return const _AdminLoadingScaffold();
             }
             if (roleSnap.data == true) {
-              return authenticatedBuilder();
+              return widget.authenticatedBuilder();
             }
             // Signed-in user is NOT an admin — sign out and show login.
             FirebaseAuth.instance.signOut();
-            return unauthenticatedBuilder();
+            return widget.unauthenticatedBuilder();
           },
         );
       },

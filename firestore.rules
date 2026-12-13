@@ -9,8 +9,11 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/Admin/$(request.auth.token.email));
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/Admin/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/Admin/$(request.auth.token.email)) ||
+        exists(/databases/$(database)/documents/Admin/$(request.auth.token.email.lower()))
+      );
     }
 
     function isJudge() {
@@ -68,10 +71,22 @@ service cloud.firestore {
       }
     }
 
-    // Collection-group read for Round 2 score aggregation & admin reset.
-    // TODO: Move recalculateRound2Score to a Cloud Function and restrict this to isAdmin() || isJudge().
+    // Collection-group rules for Round 2 score aggregation & Admin Dev Panel resets.
     match /{path=**}/Vote/{voteId} {
       allow read: if isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    match /{path=**}/Judges/{doc} {
+      allow read, delete: if isAdmin();
+    }
+
+    match /{path=**}/Selections/{doc} {
+      allow read, delete: if isAdmin();
+    }
+
+    match /{path=**}/Scores/{doc} {
+      allow read, delete: if isAdmin();
     }
 
     // ── Secret codes ──────────────────────────────────────────────────────

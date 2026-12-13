@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1008,15 +1008,24 @@ class _TitlePickerDialogState extends State<_TitlePickerDialog> {
       title: Text('Set "${widget.name}" as...',
           style: GoogleFonts.inter(
               color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: widget.titles.map((t) => RadioListTile<String>(
-          value: t,
-          groupValue: _selected,
-          onChanged: (v) => setState(() => _selected = v),
-          title: Text(t, style: GoogleFonts.inter(color: Colors.white, fontSize: 14)),
-          activeColor: _kAccent,
-        )).toList(),
+      content: RadioGroup<String>(
+        groupValue: _selected,
+        onChanged: (v) => setState(() => _selected = v),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: widget.titles
+              .map(
+                (t) => RadioListTile<String>(
+                  value: t,
+                  title: Text(
+                    t,
+                    style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                  ),
+                  activeColor: _kAccent,
+                ),
+              )
+              .toList(),
+        ),
       ),
       actions: [
         TextButton(

@@ -60,17 +60,36 @@ class _AdminLoginState extends State<AdminLogin>
         password: _passCtrl.text,
       );
 
+      final uid = credential.user!.uid;
       final email = credential.user!.email!.toLowerCase();
 
-      // Check Admin whitelist
-      final adminSnap = await FirebaseFirestore.instance
+      // Check Admin whitelist (by UID, email doc ID, or Email field)
+      final byUid = await FirebaseFirestore.instance
           .collection('Admin')
-          .where('Email', isEqualTo: email)
-          .limit(1)
+          .doc(uid)
           .get();
+      final byEmailId = byUid.exists
+          ? null
+          : await FirebaseFirestore.instance
+              .collection('Admin')
+              .doc(email)
+              .get();
+      final byField = (byUid.exists || (byEmailId?.exists ?? false))
+          ? null
+          : await FirebaseFirestore.instance
+              .collection('Admin')
+              .where('Email', isEqualTo: email)
+              .limit(1)
+              .get();
 
-      if (adminSnap.docs.isNotEmpty) {
-        if (mounted) Navigator.pushReplacementNamed(context, '/dashboard');
+      final isAdmin = byUid.exists ||
+          (byEmailId?.exists ?? false) ||
+          (byField?.docs.isNotEmpty ?? false);
+
+      if (isAdmin) {
+        if (mounted && ModalRoute.of(context)?.settings.name == '/login') {
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+        }
         return;
       }
 

@@ -113,7 +113,7 @@ class DatabaseMethods{
     );
     final totalSelections = selectionCounts.fold<int>(
       0,
-      (sum, agg) => sum + (agg.count ?? 0),
+      (total, agg) => total + (agg.count ?? 0),
     );
 
     final usersAgg = await usersCountFuture;
@@ -534,7 +534,7 @@ class DatabaseMethods{
   static const String _cloudinaryDeleteFnUrl = String.fromEnvironment(
     'CLOUDINARY_DELETE_FUNCTION_URL',
     defaultValue:
-        'https://ucstt-voting.netlify.app/.netlify/functions/delete-cloudinary',
+        'https://ucsttvoting.netlify.app/.netlify/functions/delete-cloudinary',
   );
 
   /// Permanently deletes a Cloudinary image by URL.

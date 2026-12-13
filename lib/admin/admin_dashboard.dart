@@ -462,62 +462,32 @@ class _MenuCardState extends State<_MenuCard> {
 
 
 // ── Master Setting Shell ──────────────────────────────────────────────────────
-class MasterSettingShell extends StatefulWidget {
+class MasterSettingShell extends StatelessWidget {
   final int selectedSubIndex;
   const MasterSettingShell({super.key, required this.selectedSubIndex});
 
   @override
-  State<MasterSettingShell> createState() => _MasterSettingShellState();
-}
-
-class _MasterSettingShellState extends State<MasterSettingShell> {
-  static const _routes = [
-    '/event_setup',
-    '/terms_manager',
-    '/judge_manager',
-    '/secret_code_manager',
-    '/analytics',
-    '/finalist_manager',
-    '/winner_result_manager',
-    '/previous_winners',
-  ];
-
-  final _navigatorKey = GlobalKey<NavigatorState>();
-
-  @override
-  void didUpdateWidget(MasterSettingShell old) {
-    super.didUpdateWidget(old);
-    if (widget.selectedSubIndex != old.selectedSubIndex) {
-      _navigatorKey.currentState?.pushReplacementNamed(_safeRoute());
-    }
-  }
-
-  String _safeRoute() =>
-      _routes[widget.selectedSubIndex.clamp(0, _routes.length - 1)];
-
-  Route<dynamic> _onGenerateRoute(RouteSettings s) {
-    Widget page;
-    switch (s.name) {
-      case '/event_setup':            page = const MasterSettingEventSetup();            break;
-      case '/terms_manager':          page = const MasterSettingTermsManager();          break;
-      case '/judge_manager':          page = const MasterSettingJudgeManager();          break;
-      case '/secret_code_manager':    page = const MasterSettingSecretCodeManager();     break;
-      case '/analytics':              page = const MasterSettingAnalytics();             break;
-      case '/finalist_manager':       page = const MasterSettingFinalistManager();       break;
-      case '/winner_result_manager':  page = const MasterSettingWinnerResultManager();   break;
-      case '/previous_winners':       page = const MasterSettingPreviousWinners();       break;
-      default:                        page = const MasterSettingEventSetup();
-    }
-    return MaterialPageRoute(builder: (_) => page, settings: s);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Navigator(
-      key: _navigatorKey,
-      initialRoute: _safeRoute(),
-      onGenerateRoute: _onGenerateRoute,
-    );
+    switch (selectedSubIndex) {
+      case 0:
+        return const MasterSettingEventSetup();
+      case 1:
+        return const MasterSettingTermsManager();
+      case 2:
+        return const MasterSettingJudgeManager();
+      case 3:
+        return const MasterSettingSecretCodeManager();
+      case 4:
+        return const MasterSettingAnalytics();
+      case 5:
+        return const MasterSettingFinalistManager();
+      case 6:
+        return const MasterSettingWinnerResultManager();
+      case 7:
+        return const MasterSettingPreviousWinners();
+      default:
+        return const MasterSettingEventSetup();
+    }
   }
 }
 

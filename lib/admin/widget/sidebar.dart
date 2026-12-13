@@ -96,120 +96,20 @@ class _SidebarState extends State<Sidebar> {
   }
 
   Future<void> _showPasscodeDialog() async {
-    final controller = TextEditingController();
-    bool wrong = false;
-
-    await showDialog<void>(
+    final authorized = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          backgroundColor: const Color(0xFF13132A),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18)),
-          title: Row(children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.developer_mode_rounded,
-                  color: Colors.redAccent, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Text('Dev Access',
-                style: GoogleFonts.inter(
-                    color: Colors.white, fontWeight: FontWeight.w700)),
-          ]),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Enter passcode to continue.',
-                  style: GoogleFonts.inter(
-                      color: Colors.white54, fontSize: 12)),
-              const SizedBox(height: 14),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                autofocus: true,
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 18,
-                    letterSpacing: 4),
-                decoration: InputDecoration(
-                  hintText: '••••••••',
-                  hintStyle: GoogleFonts.inter(
-                      color: Colors.white24, letterSpacing: 4),
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.05),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                          color: wrong
-                              ? Colors.redAccent
-                              : Colors.white12)),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                          color: wrong
-                              ? Colors.redAccent
-                              : Colors.white12)),
-                  errorText: wrong ? 'Incorrect passcode' : null,
-                ),
-                onSubmitted: (_) {
-                  if (controller.text.trim() == _generatePasscode()) {
-                    final nav = Navigator.of(context, rootNavigator: true);
-                    Navigator.pop(ctx);
-                    // Close drawer if open (mobile)
-                    final scaffold = Scaffold.maybeOf(context);
-                    if (scaffold?.isDrawerOpen == true) {
-                      scaffold!.closeDrawer();
-                    }
-                    nav.push(MaterialPageRoute(
-                        builder: (_) => const DevPanel()));
-                  } else {
-                    setLocal(() => wrong = true);
-                  }
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('Cancel',
-                  style: GoogleFonts.inter(color: Colors.white38)),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (controller.text.trim() == _generatePasscode()) {
-                  final nav = Navigator.of(context, rootNavigator: true);
-                  Navigator.pop(ctx);
-                  // Close drawer if open (mobile)
-                  final scaffold = Scaffold.maybeOf(context);
-                  if (scaffold?.isDrawerOpen == true) {
-                    scaffold!.closeDrawer();
-                  }
-                  nav.push(MaterialPageRoute(
-                      builder: (_) => const DevPanel()));
-                } else {
-                  setLocal(() => wrong = true);
-                }
-              },
-              style: FilledButton.styleFrom(
-                  backgroundColor: Colors.redAccent),
-              child: Text('Enter',
-                  style: GoogleFonts.inter(
-                      color: Colors.white, fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _DevPasscodeDialog(expectedPasscode: _generatePasscode()),
     );
-    controller.dispose();
+
+    if (authorized != true || !mounted) return;
+
+    final nav = Navigator.of(context, rootNavigator: true);
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold?.isDrawerOpen == true) {
+      scaffold!.closeDrawer();
+    }
+    nav.push(MaterialPageRoute(builder: (_) => const DevPanel()));
   }
 
   @override
@@ -713,6 +613,108 @@ class _NavTileState extends State<_NavTile> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Self-contained passcode dialog so its [TextEditingController] is disposed
+/// only after the dialog's exit animation finishes.
+class _DevPasscodeDialog extends StatefulWidget {
+  final String expectedPasscode;
+  const _DevPasscodeDialog({required this.expectedPasscode});
+
+  @override
+  State<_DevPasscodeDialog> createState() => _DevPasscodeDialogState();
+}
+
+class _DevPasscodeDialogState extends State<_DevPasscodeDialog> {
+  final _controller = TextEditingController();
+  bool _wrong = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text.trim() == widget.expectedPasscode) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _wrong = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: const Color(0xFF13132A),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Row(children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: Colors.red.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Icon(Icons.developer_mode_rounded,
+              color: Colors.redAccent, size: 18),
+        ),
+        const SizedBox(width: 10),
+        Text('Dev Access',
+            style: GoogleFonts.inter(
+                color: Colors.white, fontWeight: FontWeight.w700)),
+      ]),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Enter passcode to continue.',
+              style: GoogleFonts.inter(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _controller,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            autofocus: true,
+            style: GoogleFonts.inter(
+                color: Colors.white, fontSize: 18, letterSpacing: 4),
+            decoration: InputDecoration(
+              hintText: '••••••••',
+              hintStyle:
+                  GoogleFonts.inter(color: Colors.white24, letterSpacing: 4),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.05),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(
+                      color: _wrong ? Colors.redAccent : Colors.white12)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(
+                      color: _wrong ? Colors.redAccent : Colors.white12)),
+              errorText: _wrong ? 'Incorrect passcode' : null,
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child:
+              Text('Cancel', style: GoogleFonts.inter(color: Colors.white38)),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+          child: Text('Enter',
+              style: GoogleFonts.inter(
+                  color: Colors.white, fontWeight: FontWeight.w700)),
+        ),
+      ],
     );
   }
 }
